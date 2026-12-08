@@ -1,0 +1,57 @@
+name: Update feed
+
+on:
+  schedule:
+    - cron: "53 16 * * *"   # once a day at 16:53 UTC, fixed (no DST adjustment): 11:53 a.m. EST in winter, 12:53 p.m. EDT in summer
+  workflow_dispatch:         # adds a "Run workflow" button for manual runs
+
+permissions:
+  contents: write   # save posts.json back to the repo
+  pages: write      # publish the feed
+  id-token: write
+
+concurrency:
+  group: feed
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build feed
+        run: python fetch_posts.py
+        env:
+          FEED_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/feed.xml
+
+      - name: Save post history
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add posts.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Update posts"
+            git push
+          elif [ $(( $(date +%s) - $(git log -1 --format=%ct) )) -gt 2160000 ]; then
+            # No new posts in 25 days: make an empty commit so GitHub doesn't
+            # switch off the daily schedule after 60 days of inactivity.
+            git commit --allow-empty -m "Keep daily schedule active"
+            git push
+          fi
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+
+      - id: deploy
+        uses: actions/deploy-pages@v4
