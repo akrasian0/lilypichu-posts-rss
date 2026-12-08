@@ -28,11 +28,20 @@ jobs:
           python-version: "3.12"
 
       - name: Build feed
+        id: build
         run: python fetch_posts.py
         env:
           FEED_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/feed.xml
 
+      - name: Send new posts to Readwise
+        run: python send_to_readwise.py
+        env:
+          READWISE_TOKEN: ${{ secrets.READWISE_TOKEN }}
+
+      # The steps below run even if the Readwise step fails, so the RSS feed
+      # still updates. The run is still marked failed, so GitHub emails you.
       - name: Save post history
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -48,10 +57,13 @@ jobs:
           fi
 
       - uses: actions/configure-pages@v5
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
 
       - uses: actions/upload-pages-artifact@v3
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         with:
           path: public
 
       - id: deploy
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         uses: actions/deploy-pages@v4
