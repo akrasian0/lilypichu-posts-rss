@@ -200,9 +200,18 @@ def load_state():
     return {"channel_title": "", "posts": {}}
 
 
+IMG_SRC = re.compile(r'<img src="([^"]+)"')
+
+
+def cdata(text):
+    return "<![CDATA[" + text.replace("]]>", "]]]]><![CDATA[>") + "]]>"
+
+
 def build_rss(channel_title, items, now):
     out = ['<?xml version="1.0" encoding="UTF-8"?>',
-           '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">',
+           '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" '
+           'xmlns:content="http://purl.org/rss/1.0/modules/content/" '
+           'xmlns:media="http://search.yahoo.com/mrss/">',
            "<channel>",
            f"<title>{escape(channel_title)} – YouTube community posts</title>",
            f"<link>{escape(POSTS_URL)}</link>",
@@ -220,7 +229,15 @@ def build_rss(channel_title, items, now):
                 f'<guid isPermaLink="true">{escape(it["link"])}</guid>',
                 f"<pubDate>{format_datetime(published)}</pubDate>",
                 f"<description>{escape(it['html'])}</description>",
-                "</item>"]
+                # Full HTML for readers that build the article view from content:encoded.
+                f"<content:encoded>{cdata(it['html'])}</content:encoded>"]
+        # Images as media tags, for readers that show images from these.
+        images = [html.unescape(u) for u in IMG_SRC.findall(it["html"])]
+        for i, url in enumerate(dict.fromkeys(images)):
+            if i == 0:
+                out.append(f'<media:thumbnail url="{escape(url, {chr(34): "&quot;"})}"/>')
+            out.append(f'<media:content url="{escape(url, {chr(34): "&quot;"})}" medium="image"/>')
+        out.append("</item>")
     out += ["</channel>", "</rss>"]
     return "\n".join(out) + "\n"
 
