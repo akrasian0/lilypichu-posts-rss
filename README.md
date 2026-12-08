@@ -21,7 +21,7 @@ rebuilt once a day by GitHub Actions and served by GitHub Pages.
    **Run workflow** → **Run workflow**. It takes about a minute. A green check means it worked.
 6. **Subscribe:** your feed is at
 
-   `https://YOUR-USERNAME.github.io/lily-posts/feed.xml`
+   `https://akrasian0.github.io/lilypichu-posts-rss/feed.xml`
 
    Paste that into your feed reader. After this, it updates on its own once a day.
 
